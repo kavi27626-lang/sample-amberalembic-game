@@ -48,6 +48,7 @@
   const sporeBar = document.getElementById("sporeBar");
   const sporeTimerVal = document.getElementById("sporeTimerVal");
   const nodeChargeList = document.getElementById("nodeChargeList");
+  const alignmentMsg = document.getElementById("alignmentMsg");
   const startOverlay = document.getElementById("startOverlay");
   const gameOverOverlay = document.getElementById("gameOverOverlay");
   const finalStats = document.getElementById("finalStats");
@@ -548,6 +549,25 @@
           return `<span class="node-chip ${charge}">N${idx + 1}: ${charge.toUpperCase()}</span>`;
         })
         .join("");
+    }
+    if (alignmentMsg) {
+      const results = state.rayAlignment.pathPoints || [];
+      const validCount = results.filter((r) => r.isValid).length;
+      const hasMisaligned = results.some((r) => r.reason === "misaligned-angle" || r.reason === "duplicate-charge");
+
+      alignmentMsg.classList.remove("aligned", "misaligned");
+      if (state.targetAperture.status === APERTURE_STATUS.OPEN) {
+        alignmentMsg.textContent = "Aperture Open — Pure Alignment!";
+        alignmentMsg.classList.add("aligned");
+      } else if (state.rayAlignment.isAligned) {
+        alignmentMsg.textContent = `All Rays Aligned (${Math.round(state.targetAperture.chargeProgress)}%)`;
+        alignmentMsg.classList.add("aligned");
+      } else if (hasMisaligned) {
+        alignmentMsg.textContent = `Misaligned (${validCount}/${RAILS.length}) — Adjust Angle (Q/E)`;
+        alignmentMsg.classList.add("misaligned");
+      } else {
+        alignmentMsg.textContent = `Aligning Rays (${validCount}/${RAILS.length})`;
+      }
     }
   }
 
