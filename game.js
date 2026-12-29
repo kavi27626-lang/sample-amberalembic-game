@@ -118,10 +118,17 @@
   const RAIL_START_X = 130;
   const RAIL_END_X = W - 150;
   const RAILS = [
-    { id: "rail-upper", y: 168 },
-    { id: "rail-center", y: 248 },
-    { id: "rail-lower", y: 328 },
+    { id: "rail-upper", y: 168, label: "U", allowed: [CHARGE_TYPES.AMBER, CHARGE_TYPES.GOLD, CHARGE_TYPES.NEUTRAL] },
+    { id: "rail-center", y: 248, label: "C", allowed: [CHARGE_TYPES.AMBER, CHARGE_TYPES.GOLD, CHARGE_TYPES.NEUTRAL, CHARGE_TYPES.INVERTED] },
+    { id: "rail-lower", y: 328, label: "L", allowed: [CHARGE_TYPES.AMBER, CHARGE_TYPES.NEUTRAL, CHARGE_TYPES.INVERTED] },
   ];
+
+  let lastRestrictionWarnTime = 0;
+
+  function canAssignNodeToRail(node, rail) {
+    const charge = state.nodeChargeTypes[node.id] || CHARGE_TYPES.NEUTRAL;
+    return rail.allowed.includes(charge);
+  }
 
   function nearestRail(y) {
     let best = RAILS[0];
@@ -152,9 +159,24 @@
 
   function clampNode(node) {
     node.x = Math.max(RAIL_START_X, Math.min(RAIL_END_X, node.x));
-    const rail = nearestRail(node.y);
-    node.y = rail.y;
-    node.railId = rail.id;
+    const targetRail = nearestRail(node.y);
+    const currentRail = RAILS.find((r) => r.id === node.railId) || targetRail;
+
+    if (canAssignNodeToRail(node, targetRail)) {
+      node.y = targetRail.y;
+      node.railId = targetRail.id;
+      state.playerActions.activeRail = targetRail.id;
+    } else {
+      // Charge restriction: keep node on its current valid rail
+      node.y = currentRail.y;
+      node.railId = currentRail.id;
+      if (state.time - lastRestrictionWarnTime > 0.65) {
+        lastRestrictionWarnTime = state.time;
+        const charge = (state.nodeChargeTypes[node.id] || CHARGE_TYPES.NEUTRAL).toUpperCase();
+        addPopup(node.x, node.y - 34, `RESTRICTED: ${charge}`, "#fca5a5");
+        playTone(170, 0.14, "square", 0.05, 130);
+      }
+    }
     syncRailAssignments();
   }
 
@@ -1269,6 +1291,19 @@
       ctx.arc(RAIL_START_X - 15, y, 4, 0, Math.PI * 2);
       ctx.arc(RAIL_END_X + 15, y, 4, 0, Math.PI * 2);
       ctx.fill();
+
+      // Allowed charge symbols on the left side of each rail
+      const symMap = { amber: "◆", gold: "✦", neutral: "○", inverted: "▾" };
+      const colMap = { amber: "#fcd34d", gold: "#fef08a", neutral: "#e7d8c5", inverted: "#e9d5ff" };
+      ctx.font = "bold 11px system-ui, -apple-system, sans-serif";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      let sx = RAIL_START_X - 28;
+      for (const ch of rail.allowed) {
+        ctx.fillStyle = colMap[ch];
+        ctx.fillText(symMap[ch], sx, y);
+        sx -= 14;
+      }
     }
 
     ctx.restore();
