@@ -1164,6 +1164,25 @@
     drawPressedFlowerFrame(720, 205, 56, 74, "#9d8bc4", "#f5d77f", 0.05);
     drawPressedFlowerFrame(840, 338, 50, 66, "#e09f7d", "#6e472b", -0.09);
 
+    // Additional pressed-flora decorations & split-lane architecture in Level 2+
+    if (state.currentLevel >= 2) {
+      drawPressedFlowerFrame(360, 120, 44, 58, "#e88da8", "#f9e07f", -0.04);
+      drawPressedFlowerFrame(600, 120, 44, 58, "#7eb89c", "#f7e8a4", 0.06);
+      drawPressedFlowerFrame(480, 415, 48, 62, "#c89fe0", "#f2c86b", -0.05);
+
+      // Subtle vertical brass split-lane divider behind the rails
+      ctx.save();
+      ctx.strokeStyle = "rgba(218, 165, 82, 0.35)";
+      ctx.lineWidth = 3;
+      ctx.setLineDash([10, 8]);
+      ctx.beginPath();
+      ctx.moveTo(W / 2, RAILS[0].y - 26);
+      ctx.lineTo(W / 2, RAILS[2].y + 26);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+
     // Floating sunlit dust motes / pollen specks
     ctx.fillStyle = "rgba(255, 249, 214, 0.45)";
     for (let i = 0; i < 16; i++) {
@@ -1595,6 +1614,14 @@
       ctx.beginPath();
       ctx.arc(apertureX, y, hitAligned ? 5.5 : 3.5, 0, Math.PI * 2);
       ctx.fill();
+
+      // Aperture label (A1, A2, A3)
+      ctx.fillStyle = hitAligned ? "#bbf7d0" : "rgba(242, 200, 107, 0.72)";
+      ctx.font = "bold 10px system-ui, -apple-system, sans-serif";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      const apIdx = RAILS.indexOf(rail) + 1;
+      ctx.fillText(`A${apIdx}`, apertureX + 18, y);
     }
     ctx.restore();
 
