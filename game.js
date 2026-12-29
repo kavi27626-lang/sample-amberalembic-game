@@ -8,6 +8,32 @@
   const W = 960;
   const H = 580;
 
+  // Responsive HiDPI canvas sizing
+  let viewScaleX = 1;
+  let viewScaleY = 1;
+  function resizeCanvas() {
+    const rect = canvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const displayW = Math.max(1, Math.round(rect.width));
+    const displayH = Math.max(1, Math.round(rect.height));
+    const targetW = Math.round(displayW * dpr);
+    const targetH = Math.round(displayH * dpr);
+
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+    }
+
+    viewScaleX = targetW / W;
+    viewScaleY = targetH / H;
+  }
+
+  resizeCanvas();
+  window.addEventListener("resize", resizeCanvas);
+  if (typeof ResizeObserver !== "undefined") {
+    new ResizeObserver(resizeCanvas).observe(canvas);
+  }
+
   // UI elements
   const scoreVal = document.getElementById("scoreVal");
   const purityVal = document.getElementById("purityVal");
@@ -885,6 +911,7 @@
   }
 
   function render() {
+    ctx.setTransform(viewScaleX, 0, 0, viewScaleY, 0, 0);
     ctx.save();
     if (state.shake > 0.2) {
       ctx.translate(
@@ -903,16 +930,24 @@
     ctx.restore();
   }
 
-  // Main animation loop
+  // Main animation loop (smooth delta-time with tab-visibility guard)
   let lastTs = performance.now();
+  let rafId = 0;
   function loop(ts) {
-    const dt = Math.min(0.05, (ts - lastTs) / 1000);
+    const dt = Math.min(0.05, Math.max(0, (ts - lastTs) / 1000));
     lastTs = ts;
     update(dt);
     render();
-    requestAnimationFrame(loop);
+    rafId = requestAnimationFrame(loop);
   }
 
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) {
+      lastTs = performance.now();
+    }
+  });
+
   resetState();
-  requestAnimationFrame(loop);
+  render();
+  rafId = requestAnimationFrame(loop);
 })();
