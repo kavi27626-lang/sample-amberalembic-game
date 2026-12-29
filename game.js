@@ -875,6 +875,43 @@
       setTimeout(() => playTone(783.99, 0.22, "sine", 0.08), 80);
     }
 
+    // Spore contamination timer & moving spore particles
+    if (state.mode === "playing") {
+      const rate = 2.4 + state.currentLevel * 0.55;
+      state.sporeContamination.ratePerSec = rate;
+      state.sporeContamination.level = Math.min(
+        state.sporeContamination.threshold,
+        state.sporeContamination.level + rate * dt
+      );
+      state.sporeContamination.isContaminated = state.sporeContamination.level >= 60;
+
+      // Spawn drifting spore particles across the conservatory
+      if (state.sporeContamination.activeSpores.length < 18 && Math.random() < 2.5 * dt) {
+        state.sporeContamination.activeSpores.push({
+          x: -16,
+          y: 90 + Math.random() * (H - 180),
+          vx: 38 + Math.random() * 44,
+          vy: (Math.random() - 0.5) * 18,
+          r: 2.5 + Math.random() * 3.5,
+          phase: Math.random() * Math.PI * 2,
+        });
+      }
+      for (let i = state.sporeContamination.activeSpores.length - 1; i >= 0; i--) {
+        const sp = state.sporeContamination.activeSpores[i];
+        sp.phase += dt * 3;
+        sp.x += sp.vx * dt;
+        sp.y += (sp.vy + Math.sin(sp.phase) * 16) * dt;
+        if (sp.x > W + 24) state.sporeContamination.activeSpores.splice(i, 1);
+      }
+
+      if (state.sporeContamination.level >= state.sporeContamination.threshold) {
+        state.winLoseConditions.outcome = OUTCOME.LOSE;
+        state.winLoseConditions.hasLost = true;
+        state.winLoseConditions.reason = "Spore contamination overwhelmed the conservatory!";
+        endGame();
+      }
+    }
+
     // Spawn falling drops
     state.spawnTimer -= dt;
     if (state.spawnTimer <= 0) {
@@ -1819,6 +1856,50 @@
     drawCollimatorNodes();
     drawDrops();
     drawFlask();
+    if (state.sporeContamination.activeSpores.length > 0) {
+      ctx.save();
+      for (const sp of state.sporeContamination.activeSpores) {
+        const sg = ctx.createRadialGradient(sp.x, sp.y, 1, sp.x, sp.y, sp.r * 2.8);
+        sg.addColorStop(0, "rgba(190, 242, 100, 0.85)");
+        sg.addColorStop(0.5, "rgba(132, 204, 22, 0.35)");
+        sg.addColorStop(1, "rgba(192, 132, 252, 0)");
+        ctx.fillStyle = sg;
+        ctx.beginPath();
+        ctx.arc(sp.x, sp.y, sp.r * 2.8, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#d9f99d";
+        ctx.beginPath();
+        ctx.arc(sp.x, sp.y, sp.r * 0.65, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // Visible warning indicator when spore contamination is high (>= 60%)
+    if (state.sporeContamination.isContaminated && state.mode === "playing") {
+      const pulse = 0.14 + Math.sin(state.time * 7) * 0.08;
+      ctx.save();
+      ctx.strokeStyle = `rgba(163, 230, 53, ${pulse + 0.35})`;
+      ctx.lineWidth = 8;
+      ctx.strokeRect(4, 4, W - 8, H - 8);
+
+      ctx.fillStyle = "rgba(30, 20, 36, 0.82)";
+      ctx.strokeStyle = "#bef264";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(W / 2 - 140, 14, 280, 26, 999);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#d9f99d";
+      ctx.font = "bold 11.5px system-ui, -apple-system, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(`SPORE WARNING: ${Math.round(state.sporeContamination.level)}% CONTAMINATED`, W / 2, 27.5);
+      ctx.restore();
+    }
+
     drawParticlesAndPopups();
     drawTutorialBanner();
 
