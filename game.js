@@ -438,7 +438,7 @@
     };
     state.collimatorNodes = [
       { id: "node-1", x: 240, y: 168, angle: 0, railId: "rail-upper" },
-      { id: "node-2", x: 480, y: 248, angle: 0, railId: "rail-center" },
+      { id: "node-2", x: 480, y: 248, angle: 0.22, railId: "rail-center" },
       { id: "node-3", x: 700, y: 328, angle: 0, railId: "rail-lower" },
     ];
     state.nodeChargeTypes = {
@@ -1665,6 +1665,32 @@
     });
   }
 
+  function drawTutorialBanner() {
+    if (state.currentLevel !== 1 || state.mode !== "playing") return;
+    ctx.save();
+    const bx = W / 2;
+    const by = 74;
+    const bw = 620;
+    const bh = 32;
+    ctx.fillStyle = "rgba(22, 30, 24, 0.72)";
+    ctx.strokeStyle = "rgba(242, 200, 107, 0.45)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(bx - bw / 2, by - bh / 2, bw, bh, 999);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#f9ebd2";
+    ctx.font = "600 12.5px system-ui, -apple-system, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    const text = state.rayAlignment.isAligned
+      ? "Tutorial Complete! All conservatory rays are aligned with the target apertures."
+      : "Tutorial Room: Click N2 (or press 2), then press Q / R to straighten its ray into the aperture.";
+    ctx.fillText(text, bx, by + 0.5);
+    ctx.restore();
+  }
+
   function render() {
     ctx.setTransform(viewScaleX, 0, 0, viewScaleY, 0, 0);
     ctx.save();
@@ -1682,6 +1708,7 @@
     drawDrops();
     drawFlask();
     drawParticlesAndPopups();
+    drawTutorialBanner();
 
     ctx.restore();
   }
