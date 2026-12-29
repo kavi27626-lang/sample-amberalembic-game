@@ -183,6 +183,20 @@
       return;
     }
 
+    // Cycle charge type on selected node with C
+    if (e.code === "KeyC") {
+      const node = getSelectedNode();
+      if (node) {
+        const order = [CHARGE_TYPES.AMBER, CHARGE_TYPES.GOLD, CHARGE_TYPES.NEUTRAL, CHARGE_TYPES.INVERTED];
+        const current = state.nodeChargeTypes[node.id] || CHARGE_TYPES.NEUTRAL;
+        const next = order[(order.indexOf(current) + 1) % order.length];
+        state.nodeChargeTypes[node.id] = next;
+        recordAction(`charge-${node.id}-${next}`);
+        playTone(540, 0.09, "triangle", 0.06, 620);
+      }
+      return;
+    }
+
     if (e.code === "Space" && state.mode !== "playing") {
       startGame();
     }
@@ -1281,10 +1295,10 @@
     ctx.restore();
 
     const chargeColors = {
-      amber: { fill: "rgba(245, 158, 11, 0.85)", glow: "rgba(245, 158, 11, 0.45)", stroke: "#fcd34d" },
-      gold: { fill: "rgba(254, 240, 138, 0.9)", glow: "rgba(254, 240, 138, 0.5)", stroke: "#fef08a" },
-      neutral: { fill: "rgba(184, 152, 114, 0.72)", glow: "rgba(184, 152, 114, 0.25)", stroke: "#e7d8c5" },
-      inverted: { fill: "rgba(192, 132, 252, 0.82)", glow: "rgba(192, 132, 252, 0.45)", stroke: "#e9d5ff" },
+      amber: { fill: "rgba(245, 158, 11, 0.9)", glow: "rgba(245, 158, 11, 0.5)", stroke: "#fcd34d", symbol: "◆", label: "AMBER" },
+      gold: { fill: "rgba(254, 240, 138, 0.92)", glow: "rgba(254, 240, 138, 0.55)", stroke: "#fef08a", symbol: "✦", label: "GOLD" },
+      neutral: { fill: "rgba(184, 152, 114, 0.78)", glow: "rgba(184, 152, 114, 0.28)", stroke: "#e7d8c5", symbol: "○", label: "NEUTRAL" },
+      inverted: { fill: "rgba(192, 132, 252, 0.88)", glow: "rgba(192, 132, 252, 0.5)", stroke: "#e9d5ff", symbol: "▾", label: "INVERT" },
     };
 
     nodes.forEach((node, idx) => {
@@ -1319,9 +1333,9 @@
       // Brass outer bezel
       ctx.strokeStyle = "#c9923d";
       ctx.lineWidth = 3.5;
-      ctx.fillStyle = "rgba(28, 18, 12, 0.75)";
+      ctx.fillStyle = "rgba(28, 18, 12, 0.82)";
       ctx.beginPath();
-      ctx.arc(0, 0, 19, 0, Math.PI * 2);
+      ctx.arc(0, 0, 20, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
@@ -1330,16 +1344,21 @@
       ctx.strokeStyle = palette.stroke;
       ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.arc(0, 0, 11, 0, Math.PI * 2);
+      ctx.arc(0, 0, 12, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      // Node index label
+      // Distinct charge symbol inside lens
       ctx.fillStyle = "#1c1006";
-      ctx.font = "bold 11px system-ui, -apple-system, sans-serif";
+      ctx.font = "bold 13px system-ui, -apple-system, sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(`N${idx + 1}`, 0, 0.5);
+      ctx.fillText(palette.symbol, 0, 0.5);
+
+      // Node id & charge badge below node
+      ctx.font = "bold 10px system-ui, -apple-system, sans-serif";
+      ctx.fillStyle = palette.stroke;
+      ctx.fillText(`N${idx + 1} · ${palette.label}`, 0, 31);
 
       ctx.restore();
     });
