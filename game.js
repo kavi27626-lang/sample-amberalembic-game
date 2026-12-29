@@ -125,10 +125,7 @@
 
   let lastRestrictionWarnTime = 0;
 
-  function canAssignNodeToRail(node, rail) {
-    const charge = state.nodeChargeTypes[node.id] || CHARGE_TYPES.NEUTRAL;
-    return rail.allowed.includes(charge);
-  }
+  const NODE_MIN_DIST = 46; // Minimum center-to-center distance between nodes on the same rail
 
   function nearestRail(y) {
     let best = RAILS[0];
@@ -157,26 +154,59 @@
     state.railAssignments = assignments;
   }
 
+  function getRailConflict(node, rail) {
+    const charge = state.nodeChargeTypes[node.id] || CHARGE_TYPES.NEUTRAL;
+    if (!rail.allowed.includes(charge)) {
+      return `RESTRICTED: ${charge.toUpperCase()}`;
+    }
+    const sameChargeOnRail = state.collimatorNodes.some(
+      (other) =>
+        other.id !== node.id &&
+        other.railId === rail.id &&
+        (state.nodeChargeTypes[other.id] || CHARGE_TYPES.NEUTRAL) === charge
+    );
+    if (sameChargeOnRail) {
+      return `SAME CHARGE: ${charge.toUpperCase()}`;
+    }
+    return null;
+  }
+
+  function resolveSameRailCollision(node) {
+    for (const other of state.collimatorNodes) {
+      if (other.id === node.id || other.railId !== node.railId) continue;
+      const dx = node.x - other.x;
+      const dist = Math.abs(dx);
+      if (dist < NODE_MIN_DIST) {
+        const dir = dx >= 0 ? 1 : -1;
+        node.x = other.x + dir * NODE_MIN_DIST;
+        node.x = Math.max(RAIL_START_X, Math.min(RAIL_END_X, node.x));
+      }
+    }
+  }
+
   function clampNode(node) {
     node.x = Math.max(RAIL_START_X, Math.min(RAIL_END_X, node.x));
     const targetRail = nearestRail(node.y);
     const currentRail = RAILS.find((r) => r.id === node.railId) || targetRail;
+    const conflict = getRailConflict(node, targetRail);
 
-    if (canAssignNodeToRail(node, targetRail)) {
+    if (!conflict) {
       node.y = targetRail.y;
       node.railId = targetRail.id;
       state.playerActions.activeRail = targetRail.id;
     } else {
-      // Charge restriction: keep node on its current valid rail
+      // Keep node on its current valid rail
       node.y = currentRail.y;
       node.railId = currentRail.id;
       if (state.time - lastRestrictionWarnTime > 0.65) {
         lastRestrictionWarnTime = state.time;
-        const charge = (state.nodeChargeTypes[node.id] || CHARGE_TYPES.NEUTRAL).toUpperCase();
-        addPopup(node.x, node.y - 34, `RESTRICTED: ${charge}`, "#fca5a5");
+        addPopup(node.x, node.y - 34, conflict, "#fca5a5");
         playTone(170, 0.14, "square", 0.05, 130);
       }
     }
+
+    // Prevent overlapping/touching other nodes on the same rail
+    resolveSameRailCollision(node);
     syncRailAssignments();
   }
 
