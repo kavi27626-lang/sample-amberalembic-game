@@ -1339,8 +1339,91 @@
     ctx.restore();
   }
 
+  function drawParallelLightRays() {
+    const chargeRayColors = {
+      amber: { outer: "rgba(245, 158, 11, 0.28)", core: "rgba(252, 211, 77, 0.85)" },
+      gold: { outer: "rgba(254, 240, 138, 0.34)", core: "rgba(255, 251, 200, 0.95)" },
+      neutral: { outer: "rgba(244, 236, 214, 0.2)", core: "rgba(255, 250, 235, 0.65)" },
+      inverted: { outer: "rgba(192, 132, 252, 0.28)", core: "rgba(233, 213, 255, 0.85)" },
+    };
+
+    const pulse = 0.85 + Math.sin(state.time * 4.5) * 0.15;
+    let alignedRails = 0;
+
+    ctx.save();
+    for (const rail of RAILS) {
+      const y = rail.y;
+      const nodesOnRail = state.collimatorNodes
+        .filter((n) => n.railId === rail.id)
+        .sort((a, b) => a.x - b.x);
+
+      let segStart = RAIL_START_X - 18;
+      let currentCharge = "neutral";
+
+      for (const node of nodesOnRail) {
+        const pal = chargeRayColors[currentCharge] || chargeRayColors.neutral;
+        ctx.strokeStyle = pal.outer;
+        ctx.lineWidth = 10 * pulse;
+        ctx.beginPath();
+        ctx.moveTo(segStart, y);
+        ctx.lineTo(node.x, y);
+        ctx.stroke();
+
+        ctx.strokeStyle = pal.core;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(segStart, y);
+        ctx.lineTo(node.x, y);
+        ctx.stroke();
+
+        segStart = node.x;
+        currentCharge = state.nodeChargeTypes[node.id] || CHARGE_TYPES.NEUTRAL;
+      }
+
+      // Final segment exiting the last node (or emitter) toward the right collector
+      const endX = RAIL_END_X + 18;
+      const endPal = chargeRayColors[currentCharge] || chargeRayColors.neutral;
+      ctx.strokeStyle = endPal.outer;
+      ctx.lineWidth = (nodesOnRail.length > 0 ? 12 : 6) * pulse;
+      ctx.beginPath();
+      ctx.moveTo(segStart, y);
+      ctx.lineTo(endX, y);
+      ctx.stroke();
+
+      ctx.strokeStyle = endPal.core;
+      ctx.lineWidth = nodesOnRail.length > 0 ? 2.8 : 1.6;
+      ctx.beginPath();
+      ctx.moveTo(segStart, y);
+      ctx.lineTo(endX, y);
+      ctx.stroke();
+
+      // Left emitter glow dot
+      ctx.fillStyle = "#fef08a";
+      ctx.beginPath();
+      ctx.arc(RAIL_START_X - 18, y, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (nodesOnRail.length > 0) {
+        alignedRails += 1;
+      }
+    }
+    ctx.restore();
+
+    // Update live ray alignment accuracy for the HUD
+    const accuracy = alignedRails / RAILS.length;
+    state.rayAlignment.accuracy = accuracy;
+    state.rayAlignment.isAligned = accuracy >= 1;
+    state.targetAperture.status =
+      accuracy >= 1
+        ? APERTURE_STATUS.ALIGNED
+        : accuracy > 0
+          ? APERTURE_STATUS.CHARGING
+          : APERTURE_STATUS.LOCKED;
+  }
+
   function drawCollimatorNodes() {
     drawCollimatorRails();
+    drawParallelLightRays();
     const nodes = state.collimatorNodes;
     if (!nodes.length) return;
 
