@@ -253,6 +253,11 @@
 
     // Cycle charge type on selected node with C
     if (e.code === "KeyC") {
+      if (state.sporeContamination.isDriftSurge) {
+        addPopup(W / 2, 118, "SPORE SURGE: LOCKED", "#d9f99d");
+        playTone(160, 0.12, "square", 0.05, 110);
+        return;
+      }
       const node = getSelectedNode();
       if (node) {
         const order = [CHARGE_TYPES.AMBER, CHARGE_TYPES.GOLD, CHARGE_TYPES.NEUTRAL, CHARGE_TYPES.INVERTED];
@@ -804,12 +809,22 @@
       if (moveUp) { selectedNode.y -= nodeSpeed * dt; moved = true; }
       if (moveDown) { selectedNode.y += nodeSpeed * dt; moved = true; }
       if (keys.has("KeyQ")) {
-        selectedNode.angle = Math.max(-0.85, selectedNode.angle - 1.6 * dt);
-        recordAction(`rotate-${selectedNode.id}`);
+        if (!state.sporeContamination.isDriftSurge) {
+          selectedNode.angle = Math.max(-0.85, selectedNode.angle - 1.6 * dt);
+          recordAction(`rotate-${selectedNode.id}`);
+        } else if (state.time - lastRestrictionWarnTime > 0.7) {
+          lastRestrictionWarnTime = state.time;
+          addPopup(selectedNode.x, selectedNode.y - 34, "SURGE: WAIT", "#d9f99d");
+        }
       }
       if (keys.has("KeyE")) {
-        selectedNode.angle = Math.min(0.85, selectedNode.angle + 1.6 * dt);
-        recordAction(`rotate-${selectedNode.id}`);
+        if (!state.sporeContamination.isDriftSurge) {
+          selectedNode.angle = Math.min(0.85, selectedNode.angle + 1.6 * dt);
+          recordAction(`rotate-${selectedNode.id}`);
+        } else if (state.time - lastRestrictionWarnTime > 0.7) {
+          lastRestrictionWarnTime = state.time;
+          addPopup(selectedNode.x, selectedNode.y - 34, "SURGE: WAIT", "#d9f99d");
+        }
       }
       if (moved) {
         clampNode(selectedNode);
@@ -884,6 +899,8 @@
         state.sporeContamination.level + rate * dt
       );
       state.sporeContamination.isContaminated = state.sporeContamination.level >= 60;
+      const cyclePhase = state.time % 10;
+      state.sporeContamination.isDriftSurge = cyclePhase >= 7;
 
       // Spawn drifting spore particles across the conservatory
       if (state.sporeContamination.activeSpores.length < 18 && Math.random() < 2.5 * dt) {
@@ -1876,8 +1893,8 @@
       ctx.restore();
     }
 
-    // Visible warning indicator when spore contamination is high (>= 60%)
-    if (state.sporeContamination.isContaminated && state.mode === "playing") {
+    // Visible warning indicator when spore contamination is high (>= 60%) or during a drift surge
+    if ((state.sporeContamination.isContaminated || state.sporeContamination.isDriftSurge) && state.mode === "playing") {
       const pulse = 0.14 + Math.sin(state.time * 7) * 0.08;
       ctx.save();
       ctx.strokeStyle = `rgba(163, 230, 53, ${pulse + 0.35})`;
@@ -1888,7 +1905,7 @@
       ctx.strokeStyle = "#bef264";
       ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.roundRect(W / 2 - 140, 14, 280, 26, 999);
+      ctx.roundRect(W / 2 - 160, 14, 320, 26, 999);
       ctx.fill();
       ctx.stroke();
 
@@ -1896,7 +1913,10 @@
       ctx.font = "bold 11.5px system-ui, -apple-system, sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(`SPORE WARNING: ${Math.round(state.sporeContamination.level)}% CONTAMINATED`, W / 2, 27.5);
+      const warnText = state.sporeContamination.isDriftSurge
+        ? "SPORE SURGE: ALIGNMENT LOCKED (WAIT)"
+        : `SPORE WARNING: ${Math.round(state.sporeContamination.level)}% CONTAMINATED`;
+      ctx.fillText(warnText, W / 2, 27.5);
       ctx.restore();
     }
 
