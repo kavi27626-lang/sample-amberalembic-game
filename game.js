@@ -46,6 +46,8 @@
   const heatBar = document.getElementById("heatBar");
   const distillBar = document.getElementById("distillBar");
   const sporeBar = document.getElementById("sporeBar");
+  const sporeTimerVal = document.getElementById("sporeTimerVal");
+  const nodeChargeList = document.getElementById("nodeChargeList");
   const startOverlay = document.getElementById("startOverlay");
   const gameOverOverlay = document.getElementById("gameOverOverlay");
   const finalStats = document.getElementById("finalStats");
@@ -343,6 +345,18 @@
     heatBar.style.width = `${Math.max(0, Math.min(100, state.heat))}%`;
     distillBar.style.width = `${Math.max(0, Math.min(100, state.distillate))}%`;
     sporeBar.style.width = `${Math.max(0, Math.min(100, state.sporeContamination.level))}%`;
+    const totalSec = Math.max(0, Math.floor(state.time));
+    const mm = String(Math.floor(totalSec / 60)).padStart(2, "0");
+    const ss = String(totalSec % 60).padStart(2, "0");
+    sporeTimerVal.textContent = `${mm}:${ss}`;
+    if (nodeChargeList) {
+      nodeChargeList.innerHTML = state.collimatorNodes
+        .map((node, idx) => {
+          const charge = state.nodeChargeTypes[node.id] || CHARGE_TYPES.NEUTRAL;
+          return `<span class="node-chip ${charge}">N${idx + 1}: ${charge.toUpperCase()}</span>`;
+        })
+        .join("");
+    }
   }
 
   // Spawners

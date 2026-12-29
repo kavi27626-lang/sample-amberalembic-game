@@ -240,6 +240,74 @@ kbd {
   color: #bbf7d0;
 }
 
+.hud-sub {
+  font-size: 0.78rem;
+  font-family: monospace;
+  color: #bef264;
+  min-width: 40px;
+  text-align: right;
+}
+
+.hud-secondary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 4px 6px 2px;
+  border-top: 1px solid rgba(201, 146, 61, 0.2);
+}
+
+.node-charge-group,
+.actions-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.node-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.node-chip,
+.action-chip {
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 0.72rem;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(201, 146, 61, 0.32);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-main);
+  letter-spacing: 0.04em;
+}
+
+.node-chip.amber {
+  border-color: rgba(245, 158, 11, 0.65);
+  color: #fcd34d;
+}
+
+.node-chip.gold {
+  border-color: rgba(254, 240, 138, 0.75);
+  color: #fef08a;
+}
+
+.node-chip.neutral {
+  border-color: rgba(184, 152, 114, 0.45);
+  color: #d6c5b0;
+}
+
+.node-chip.inverted {
+  border-color: rgba(192, 132, 252, 0.65);
+  color: #e9d5ff;
+}
+
+.action-chip kbd {
+  padding: 0 4px;
+  font-size: 0.68rem;
+}
+
 .spore-fill {
   background: linear-gradient(90deg, #4d7c0f, #84cc16, #c084fc);
   box-shadow: 0 0 10px rgba(132, 204, 22, 0.4);

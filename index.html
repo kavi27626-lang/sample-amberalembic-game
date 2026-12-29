@@ -78,12 +78,26 @@
           <div class="meter">
             <div class="meter-fill spore-fill" id="sporeBar"></div>
           </div>
+          <span class="hud-sub" id="sporeTimerVal">00:00</span>
         </div>
         <div class="meter-group">
           <span class="hud-label">Best</span>
           <span class="hud-value" id="bestVal">0</span>
         </div>
       </footer>
+
+      <div class="hud-secondary" aria-label="Optical nodes and available actions">
+        <div class="node-charge-group">
+          <span class="hud-label">Nodes</span>
+          <div class="node-chips" id="nodeChargeList"></div>
+        </div>
+        <div class="actions-group" id="availableActions">
+          <span class="hud-label">Actions</span>
+          <span class="action-chip"><kbd>A/D</kbd> Move</span>
+          <span class="action-chip"><kbd>Space</kbd> Stoke</span>
+          <span class="action-chip"><kbd>1-3</kbd> Node</span>
+        </div>
+      </div>
     </div>
   </main>
 
