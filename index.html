@@ -11,6 +11,10 @@
     <div class="cabinet">
       <header class="hud" aria-label="Game status">
         <div class="hud-item">
+          <span class="hud-label">Level</span>
+          <span class="hud-value" id="levelVal">1</span>
+        </div>
+        <div class="hud-item">
           <span class="hud-label">Amber</span>
           <span class="hud-value" id="scoreVal">0</span>
         </div>
@@ -21,6 +25,14 @@
         <div class="hud-item">
           <span class="hud-label">Vials</span>
           <span class="hud-value" id="vialVal">0</span>
+        </div>
+        <div class="hud-item">
+          <span class="hud-label">Aperture</span>
+          <span class="hud-value hud-badge" id="apertureVal">LOCKED</span>
+        </div>
+        <div class="hud-item">
+          <span class="hud-label">Ray</span>
+          <span class="hud-value" id="rayVal">0%</span>
         </div>
         <div class="hud-item">
           <span class="hud-label">Integrity</span>
@@ -59,6 +71,12 @@
           <span class="hud-label">Distillate</span>
           <div class="meter">
             <div class="meter-fill distill-fill" id="distillBar"></div>
+          </div>
+        </div>
+        <div class="meter-group">
+          <span class="hud-label">Spores</span>
+          <div class="meter">
+            <div class="meter-fill spore-fill" id="sporeBar"></div>
           </div>
         </div>
         <div class="meter-group">

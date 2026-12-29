@@ -35,13 +35,17 @@
   }
 
   // UI elements
+  const levelVal = document.getElementById("levelVal");
   const scoreVal = document.getElementById("scoreVal");
   const purityVal = document.getElementById("purityVal");
   const vialVal = document.getElementById("vialVal");
+  const apertureVal = document.getElementById("apertureVal");
+  const rayVal = document.getElementById("rayVal");
   const livesVal = document.getElementById("livesVal");
   const bestVal = document.getElementById("bestVal");
   const heatBar = document.getElementById("heatBar");
   const distillBar = document.getElementById("distillBar");
+  const sporeBar = document.getElementById("sporeBar");
   const startOverlay = document.getElementById("startOverlay");
   const gameOverOverlay = document.getElementById("gameOverOverlay");
   const finalStats = document.getElementById("finalStats");
@@ -327,12 +331,18 @@
   }
 
   function updateHUD() {
+    levelVal.textContent = `${state.currentLevel}/${state.maxLevels}`;
     scoreVal.textContent = state.score;
     purityVal.textContent = `${Math.round(state.purity)}%`;
     vialVal.textContent = state.vials;
+    apertureVal.textContent = state.targetAperture.status.toUpperCase();
+    apertureVal.classList.toggle("aligned", state.targetAperture.status === APERTURE_STATUS.ALIGNED);
+    apertureVal.classList.toggle("open", state.targetAperture.status === APERTURE_STATUS.OPEN);
+    rayVal.textContent = `${Math.round(state.rayAlignment.accuracy * 100)}%`;
     livesVal.textContent = state.lives;
     heatBar.style.width = `${Math.max(0, Math.min(100, state.heat))}%`;
     distillBar.style.width = `${Math.max(0, Math.min(100, state.distillate))}%`;
+    sporeBar.style.width = `${Math.max(0, Math.min(100, state.sporeContamination.level))}%`;
   }
 
   // Spawners
