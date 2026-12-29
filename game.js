@@ -114,9 +114,48 @@
     return state.collimatorNodes.find((n) => n.id === state.playerActions.selectedNodeId) || null;
   }
 
+  // Parallel brass rails for the pressed-flora collimator mechanism
+  const RAIL_START_X = 130;
+  const RAIL_END_X = W - 150;
+  const RAILS = [
+    { id: "rail-upper", y: 168 },
+    { id: "rail-center", y: 248 },
+    { id: "rail-lower", y: 328 },
+  ];
+
+  function nearestRail(y) {
+    let best = RAILS[0];
+    let bestDist = Math.abs(y - best.y);
+    for (let i = 1; i < RAILS.length; i++) {
+      const d = Math.abs(y - RAILS[i].y);
+      if (d < bestDist) {
+        best = RAILS[i];
+        bestDist = d;
+      }
+    }
+    return best;
+  }
+
+  function syncRailAssignments() {
+    const assignments = {
+      "rail-upper": [],
+      "rail-center": [],
+      "rail-lower": [],
+    };
+    for (const node of state.collimatorNodes) {
+      const rail = nearestRail(node.y);
+      node.railId = rail.id;
+      assignments[rail.id].push(node.id);
+    }
+    state.railAssignments = assignments;
+  }
+
   function clampNode(node) {
-    node.x = Math.max(70, Math.min(W - 70, node.x));
-    node.y = Math.max(84, Math.min(H - 130, node.y));
+    node.x = Math.max(RAIL_START_X, Math.min(RAIL_END_X, node.x));
+    const rail = nearestRail(node.y);
+    node.y = rail.y;
+    node.railId = rail.id;
+    syncRailAssignments();
   }
 
   window.addEventListener("keydown", (e) => {
@@ -320,9 +359,9 @@
       lastActionTime: 0,
     };
     state.collimatorNodes = [
-      { id: "node-1", x: 240, y: 180, angle: 0 },
-      { id: "node-2", x: 480, y: 220, angle: 0 },
-      { id: "node-3", x: 720, y: 180, angle: 0 },
+      { id: "node-1", x: 240, y: 168, angle: 0, railId: "rail-upper" },
+      { id: "node-2", x: 480, y: 248, angle: 0, railId: "rail-center" },
+      { id: "node-3", x: 700, y: 328, angle: 0, railId: "rail-lower" },
     ];
     state.nodeChargeTypes = {
       "node-1": CHARGE_TYPES.AMBER,
@@ -1174,7 +1213,55 @@
     ctx.globalAlpha = 1;
   }
 
+  function drawCollimatorRails() {
+    ctx.save();
+
+    // Left & right brass vertical frame stanchions holding the parallel rails
+    const stanchionGrad = ctx.createLinearGradient(RAIL_START_X - 24, 0, RAIL_START_X - 8, 0);
+    stanchionGrad.addColorStop(0, "#6b4417");
+    stanchionGrad.addColorStop(0.5, "#e0b059");
+    stanchionGrad.addColorStop(1, "#5c3912");
+    ctx.fillStyle = stanchionGrad;
+    ctx.fillRect(RAIL_START_X - 22, RAILS[0].y - 24, 14, RAILS[2].y - RAILS[0].y + 48);
+    ctx.fillRect(RAIL_END_X + 8, RAILS[0].y - 24, 14, RAILS[2].y - RAILS[0].y + 48);
+
+    // Parallel brass rails with recessed groove & calibration ticks
+    for (const rail of RAILS) {
+      const y = rail.y;
+      const railGrad = ctx.createLinearGradient(0, y - 6, 0, y + 6);
+      railGrad.addColorStop(0, "#754c1c");
+      railGrad.addColorStop(0.4, "#f0c86d");
+      railGrad.addColorStop(1, "#543310");
+      ctx.fillStyle = railGrad;
+      ctx.fillRect(RAIL_START_X - 10, y - 5, RAIL_END_X - RAIL_START_X + 20, 10);
+
+      // Recessed inner slider channel
+      ctx.fillStyle = "rgba(22, 14, 9, 0.65)";
+      ctx.fillRect(RAIL_START_X - 2, y - 2, RAIL_END_X - RAIL_START_X + 4, 4);
+
+      // Fine graduation tick marks along each rail
+      ctx.strokeStyle = "rgba(242, 200, 107, 0.38)";
+      ctx.lineWidth = 1;
+      for (let tx = RAIL_START_X; tx <= RAIL_END_X; tx += 36) {
+        ctx.beginPath();
+        ctx.moveTo(tx, y - 9);
+        ctx.lineTo(tx, y - 5);
+        ctx.stroke();
+      }
+
+      // Riveted brass end caps
+      ctx.fillStyle = "#c9923d";
+      ctx.beginPath();
+      ctx.arc(RAIL_START_X - 15, y, 4, 0, Math.PI * 2);
+      ctx.arc(RAIL_END_X + 15, y, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
   function drawCollimatorNodes() {
+    drawCollimatorRails();
     const nodes = state.collimatorNodes;
     if (!nodes.length) return;
 
