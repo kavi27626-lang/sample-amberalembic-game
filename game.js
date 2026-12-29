@@ -235,6 +235,17 @@
       return;
     }
 
+    // Reset selected node angle with R
+    if (e.code === "KeyR") {
+      const node = getSelectedNode();
+      if (node) {
+        node.angle = 0;
+        recordAction(`reset-angle-${node.id}`);
+        playTone(460, 0.08, "sine", 0.05);
+      }
+      return;
+    }
+
     // Cycle charge type on selected node with C
     if (e.code === "KeyC") {
       const node = getSelectedNode();
@@ -645,6 +656,14 @@
       if (moveRight) { selectedNode.x += nodeSpeed * dt; moved = true; }
       if (moveUp) { selectedNode.y -= nodeSpeed * dt; moved = true; }
       if (moveDown) { selectedNode.y += nodeSpeed * dt; moved = true; }
+      if (keys.has("KeyQ")) {
+        selectedNode.angle = Math.max(-0.85, selectedNode.angle - 1.6 * dt);
+        recordAction(`rotate-${selectedNode.id}`);
+      }
+      if (keys.has("KeyE")) {
+        selectedNode.angle = Math.min(0.85, selectedNode.angle + 1.6 * dt);
+        recordAction(`rotate-${selectedNode.id}`);
+      }
       if (moved) {
         clampNode(selectedNode);
         recordAction(`move-${selectedNode.id}`);
@@ -1380,21 +1399,25 @@
         currentCharge = state.nodeChargeTypes[node.id] || CHARGE_TYPES.NEUTRAL;
       }
 
-      // Final segment exiting the last node (or emitter) toward the right collector
+      // Final segment exiting the last node (bent by its angle) toward the right collector
+      const lastNode = nodesOnRail[nodesOnRail.length - 1];
+      const outAngle = lastNode ? (lastNode.angle || 0) : 0;
+      const dx = RAIL_END_X + 18 - segStart;
       const endX = RAIL_END_X + 18;
+      const endY = y + Math.tan(outAngle) * dx;
       const endPal = chargeRayColors[currentCharge] || chargeRayColors.neutral;
       ctx.strokeStyle = endPal.outer;
       ctx.lineWidth = (nodesOnRail.length > 0 ? 12 : 6) * pulse;
       ctx.beginPath();
       ctx.moveTo(segStart, y);
-      ctx.lineTo(endX, y);
+      ctx.lineTo(endX, endY);
       ctx.stroke();
 
       ctx.strokeStyle = endPal.core;
       ctx.lineWidth = nodesOnRail.length > 0 ? 2.8 : 1.6;
       ctx.beginPath();
       ctx.moveTo(segStart, y);
-      ctx.lineTo(endX, y);
+      ctx.lineTo(endX, endY);
       ctx.stroke();
 
       // Left emitter glow dot
@@ -1502,6 +1525,18 @@
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(palette.symbol, 0, 0.5);
+
+      // Directional lens pointer showing node angle
+      ctx.save();
+      ctx.rotate(node.angle || 0);
+      ctx.fillStyle = palette.stroke;
+      ctx.beginPath();
+      ctx.moveTo(22, 0);
+      ctx.lineTo(16, -4);
+      ctx.lineTo(16, 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
 
       // Node id & charge badge below node
       ctx.font = "bold 10px system-ui, -apple-system, sans-serif";
