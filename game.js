@@ -50,6 +50,10 @@
   const nodeChargeList = document.getElementById("nodeChargeList");
   const alignmentMsg = document.getElementById("alignmentMsg");
   const startOverlay = document.getElementById("startOverlay");
+  const levelCompleteOverlay = document.getElementById("levelCompleteOverlay");
+  const levelCompleteTitle = document.getElementById("levelCompleteTitle");
+  const levelCompleteStats = document.getElementById("levelCompleteStats");
+  const continueBtn = document.getElementById("continueBtn");
   const gameOverOverlay = document.getElementById("gameOverOverlay");
   const finalStats = document.getElementById("finalStats");
   const startBtn = document.getElementById("startBtn");
@@ -312,6 +316,30 @@
 
   startBtn.addEventListener("click", startGame);
   restartBtn.addEventListener("click", startGame);
+  continueBtn.addEventListener("click", advanceLevel);
+
+  function advanceLevel() {
+    ensureAudio();
+    if (state.currentLevel >= state.maxLevels) {
+      startGame();
+      return;
+    }
+    state.currentLevel += 1;
+    state.targetAperture.chargeProgress = 0;
+    state.targetAperture.status = APERTURE_STATUS.LOCKED;
+    state.winLoseConditions.outcome = OUTCOME.NONE;
+    state.winLoseConditions.hasWon = false;
+    state.winLoseConditions.reason = "";
+    // Slightly tilt nodes for the next level so the player has a fresh alignment puzzle
+    state.collimatorNodes.forEach((n, i) => {
+      const sign = i % 2 === 0 ? 1 : -1;
+      n.angle = sign * Math.min(0.42, 0.16 + state.currentLevel * 0.05);
+    });
+    state.mode = "playing";
+    levelCompleteOverlay.classList.add("hidden");
+    updateHUD();
+    playTone(440, 0.18, "triangle", 0.08, 660);
+  }
 
   // Enumerations for collimator optics & win/lose conditions
   const CHARGE_TYPES = {
@@ -509,6 +537,7 @@
     resetState();
     state.mode = "playing";
     startOverlay.classList.add("hidden");
+    levelCompleteOverlay.classList.add("hidden");
     gameOverOverlay.classList.add("hidden");
     playTone(320, 0.25, "triangle", 0.09, 540);
   }
@@ -695,6 +724,14 @@
           emitParticles(RAIL_END_X + 26, RAILS[1].y, "#86efac", 22, 150);
           playTone(523.25, 0.16, "sine", 0.09, 659.25);
           setTimeout(() => playTone(783.99, 0.24, "sine", 0.08), 90);
+          if (state.mode === "playing") {
+            state.mode = "levelcomplete";
+            const isFinal = state.currentLevel >= state.maxLevels;
+            levelCompleteTitle.textContent = isFinal ? "Conservatory Mastered!" : `Level ${state.currentLevel} Complete`;
+            levelCompleteStats.textContent = `${state.winLoseConditions.reason} Amber: ${state.score}`;
+            continueBtn.textContent = isFinal ? "Play Again" : "Continue";
+            levelCompleteOverlay.classList.remove("hidden");
+          }
         }
       } else {
         state.targetAperture.status = APERTURE_STATUS.ALIGNED;
