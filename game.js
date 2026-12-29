@@ -1656,10 +1656,24 @@
       ctx.fill();
       ctx.restore();
 
-      // Node id & charge badge below node
+      // Node id & charge badge pill below node for high readability
+      const badgeText = `N${idx + 1} · ${palette.label}`;
       ctx.font = "bold 10px system-ui, -apple-system, sans-serif";
+      const tw = ctx.measureText(badgeText).width;
+      const pw = tw + 12;
+      const ph = 15;
+      ctx.fillStyle = "rgba(18, 12, 8, 0.82)";
+      ctx.strokeStyle = palette.stroke;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(-pw / 2, 24, pw, ph, 7);
+      ctx.fill();
+      ctx.stroke();
+
       ctx.fillStyle = palette.stroke;
-      ctx.fillText(`N${idx + 1} · ${palette.label}`, 0, 31);
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(badgeText, 0, 24 + ph / 2 + 0.5);
 
       ctx.restore();
     });
