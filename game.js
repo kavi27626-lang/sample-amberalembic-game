@@ -392,20 +392,245 @@
   }
 
   // Rendering helpers
-  function drawBackground() {
-    const grad = ctx.createRadialGradient(W / 2, H * 0.42, 40, W / 2, H * 0.42, W * 0.65);
-    grad.addColorStop(0, "#2f1b0f");
-    grad.addColorStop(0.55, "#190f0a");
-    grad.addColorStop(1, "#0d0704");
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, W, H);
+  function drawLeaf(x, y, length, width, angle, color, veinColor = "rgba(255,255,255,0.18)") {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(length * 0.45, -width, length, 0);
+    ctx.quadraticCurveTo(length * 0.45, width, 0, 0);
+    ctx.fill();
+    ctx.strokeStyle = veinColor;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(2, 0);
+    ctx.lineTo(length * 0.85, 0);
+    ctx.stroke();
+    ctx.restore();
+  }
 
-    // Subtle arched workshop shelf silhouette
-    ctx.strokeStyle = "rgba(201, 146, 61, 0.14)";
+  function drawFern(x, y, scale, tilt, color) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(tilt);
+    ctx.scale(scale, scale);
+    ctx.strokeStyle = color;
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.arc(W / 2, H + 40, 420, Math.PI, 0);
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(8, -42, 22, -78);
     ctx.stroke();
+    for (let i = 1; i <= 7; i++) {
+      const t = i / 8;
+      const fx = 22 * t * t + 8 * t * (1 - t);
+      const fy = -78 * t * t - 42 * t * (1 - t);
+      const size = (1 - t * 0.55) * 18;
+      drawLeaf(fx, fy, size, size * 0.34, -0.45, color);
+      drawLeaf(fx, fy, size, size * 0.34, Math.PI + 0.55, color);
+    }
+    ctx.restore();
+  }
+
+  function drawPressedFlowerFrame(x, y, w, h, petalColor, centerColor, stemAngle = 0.08) {
+    ctx.save();
+    ctx.translate(x, y);
+
+    // Subtle shadow behind frame
+    ctx.fillStyle = "rgba(18, 28, 20, 0.25)";
+    ctx.fillRect(-w / 2 + 4, -h / 2 + 5, w, h);
+
+    // Aged parchment matting
+    ctx.fillStyle = "rgba(244, 236, 214, 0.88)";
+    ctx.fillRect(-w / 2, -h / 2, w, h);
+
+    // Brass / wood frame border
+    ctx.strokeStyle = "#b08446";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(-w / 2, -h / 2, w, h);
+    ctx.strokeStyle = "rgba(92, 68, 36, 0.35)";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(-w / 2 + 5, -h / 2 + 5, w - 10, h - 10);
+
+    // Pressed stem & tiny leaves
+    ctx.save();
+    ctx.rotate(stemAngle);
+    ctx.strokeStyle = "#4d6b43";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(0, h * 0.32);
+    ctx.quadraticCurveTo(-4, 4, 0, -h * 0.14);
+    ctx.stroke();
+    drawLeaf(-1, h * 0.1, 13, 4.5, -0.5, "#5c7d4f");
+    drawLeaf(1, h * 0.16, 12, 4, Math.PI + 0.5, "#5c7d4f");
+
+    // Pressed flower petals
+    const py = -h * 0.14;
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      drawLeaf(Math.cos(a) * 2, py + Math.sin(a) * 2, 11, 4.5, a, petalColor);
+    }
+    ctx.fillStyle = centerColor;
+    ctx.beginPath();
+    ctx.arc(0, py, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.restore();
+  }
+
+  function drawPottedPlant(x, y, potW, potH, variant) {
+    ctx.save();
+    ctx.translate(x, y);
+
+    // Leaves rising from the pot
+    if (variant === "fern") {
+      drawFern(-6, -potH + 4, 0.78, -0.35, "#3f6f46");
+      drawFern(0, -potH + 4, 0.92, 0.04, "#4e8755");
+      drawFern(6, -potH + 4, 0.75, 0.38, "#355e3b");
+    } else {
+      drawLeaf(-4, -potH + 2, 34, 13, -2.25, "#3e7045");
+      drawLeaf(2, -potH + 2, 40, 15, -1.65, "#4d8a55");
+      drawLeaf(5, -potH + 2, 35, 13, -1.05, "#35613b");
+      drawLeaf(-10, -potH + 4, 24, 10, -2.6, "#55945d");
+      drawLeaf(10, -potH + 4, 24, 10, -0.55, "#4a8251");
+    }
+
+    // Terracotta pot body
+    const potGrad = ctx.createLinearGradient(-potW / 2, 0, potW / 2, 0);
+    potGrad.addColorStop(0, "#7c4028");
+    potGrad.addColorStop(0.5, "#b36544");
+    potGrad.addColorStop(1, "#6b3621");
+    ctx.fillStyle = potGrad;
+    ctx.beginPath();
+    ctx.moveTo(-potW * 0.44, -potH);
+    ctx.lineTo(potW * 0.44, -potH);
+    ctx.lineTo(potW * 0.32, 0);
+    ctx.lineTo(-potW * 0.32, 0);
+    ctx.closePath();
+    ctx.fill();
+
+    // Terracotta rim
+    ctx.fillStyle = "#c0704c";
+    ctx.fillRect(-potW * 0.5, -potH - 6, potW, 8);
+    ctx.restore();
+  }
+
+  function drawHangingVine(startX, startY, length, swayPhase) {
+    ctx.save();
+    const sway = Math.sin(state.time * 0.9 + swayPhase) * 6;
+    ctx.strokeStyle = "#365e3b";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(startX, startY);
+    ctx.quadraticCurveTo(startX + sway * 0.5, startY + length * 0.5, startX + sway, startY + length);
+    ctx.stroke();
+
+    const count = Math.floor(length / 24);
+    for (let i = 1; i <= count; i++) {
+      const t = i / (count + 0.5);
+      const vx = startX + sway * t * t;
+      const vy = startY + length * t;
+      const dir = i % 2 === 0 ? 0.45 : Math.PI - 0.45;
+      drawLeaf(vx, vy, 13 + (1 - t) * 5, 5.5, dir, i % 3 === 0 ? "#5a915e" : "#3f7045");
+    }
+    ctx.restore();
+  }
+
+  function drawBackground() {
+    // Soft sunlit conservatory sky / frosted glass wash
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, H);
+    skyGrad.addColorStop(0, "#d8e6d5");
+    skyGrad.addColorStop(0.32, "#8fb097");
+    skyGrad.addColorStop(0.68, "#3e5c4a");
+    skyGrad.addColorStop(1, "#223429");
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Subtle sunlit upper dome glow
+    const sunGlow = ctx.createRadialGradient(W * 0.24, 40, 20, W * 0.24, 40, 460);
+    sunGlow.addColorStop(0, "rgba(255, 248, 214, 0.72)");
+    sunGlow.addColorStop(0.45, "rgba(255, 244, 196, 0.22)");
+    sunGlow.addColorStop(1, "rgba(255, 244, 196, 0)");
+    ctx.fillStyle = sunGlow;
+    ctx.fillRect(0, 0, W, H);
+
+    // Arched Victorian glass walls & iron mullions
+    ctx.strokeStyle = "rgba(42, 61, 49, 0.55)";
+    ctx.lineWidth = 4;
+    for (let x = 120; x < W; x += 120) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, H - 36);
+      ctx.stroke();
+    }
+    // Horizontal glazing bars
+    ctx.lineWidth = 3;
+    for (const y of [130, 270, 410]) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(W, y);
+      ctx.stroke();
+    }
+    // Grand conservatory arches along the upper glass wall
+    ctx.strokeStyle = "rgba(42, 61, 49, 0.65)";
+    ctx.lineWidth = 5;
+    for (let cx = 180; cx <= W - 180; cx += 300) {
+      ctx.beginPath();
+      ctx.arc(cx, 150, 148, Math.PI, 0);
+      ctx.stroke();
+    }
+
+    // Soft distant foliage silhouettes outside the glass
+    ctx.fillStyle = "rgba(52, 84, 62, 0.22)";
+    ctx.beginPath();
+    ctx.arc(110, 320, 120, 0, Math.PI * 2);
+    ctx.arc(240, 360, 95, 0, Math.PI * 2);
+    ctx.arc(760, 330, 130, 0, Math.PI * 2);
+    ctx.arc(890, 365, 100, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Diagonal soft natural sunbeams drifting across the glass
+    ctx.save();
+    ctx.fillStyle = "rgba(255, 250, 224, 0.09)";
+    const beamOffsets = [0, 220, 490];
+    for (let i = 0; i < beamOffsets.length; i++) {
+      const bx = beamOffsets[i] + Math.sin(state.time * 0.25 + i) * 8;
+      ctx.beginPath();
+      ctx.moveTo(bx, 0);
+      ctx.lineTo(bx + 110, 0);
+      ctx.lineTo(bx + 360, H - 36);
+      ctx.lineTo(bx + 210, H - 36);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Framed pressed flowers mounted on the glass wall mullions
+    drawPressedFlowerFrame(120, 200, 56, 74, "#d97a7a", "#f2c86b", -0.06);
+    drawPressedFlowerFrame(240, 335, 52, 68, "#e6b85c", "#7a4e26", 0.08);
+    drawPressedFlowerFrame(720, 205, 56, 74, "#9d8bc4", "#f5d77f", 0.05);
+    drawPressedFlowerFrame(840, 338, 50, 66, "#e09f7d", "#6e472b", -0.09);
+
+    // Floating sunlit dust motes / pollen specks
+    ctx.fillStyle = "rgba(255, 249, 214, 0.45)";
+    for (let i = 0; i < 16; i++) {
+      const mx = ((i * 137 + state.time * (8 + (i % 4) * 3)) % W);
+      const my = 70 + ((i * 89 + Math.sin(state.time * 0.6 + i) * 18) % (H - 140));
+      const mr = 1.2 + (i % 3) * 0.6;
+      ctx.beginPath();
+      ctx.arc(mx, my, mr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Lush hanging vines from the overhead ironwork
+    drawHangingVine(78, 36, 175, 0.2);
+    drawHangingVine(156, 36, 118, 1.4);
+    drawHangingVine(342, 36, 92, 2.3);
+    drawHangingVine(624, 36, 98, 0.8);
+    drawHangingVine(804, 36, 128, 1.9);
+    drawHangingVine(886, 36, 182, 3.1);
 
     // Overhead brass condenser pipe
     const pipeGrad = ctx.createLinearGradient(0, 16, 0, 42);
@@ -419,20 +644,32 @@
     for (let x = 140; x <= W - 140; x += 170) {
       ctx.fillStyle = "#b9802f";
       ctx.fillRect(x - 6, 36, 12, 14);
-      ctx.fillStyle = "rgba(251, 191, 36, 0.45)";
+      ctx.fillStyle = "rgba(251, 191, 36, 0.65)";
       ctx.beginPath();
-      ctx.arc(x, 52, 3, 0, Math.PI * 2);
+      ctx.arc(x, 52, 3.2, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // Workbench surface
+    // Botanical bench decorations: potted plants on the left & right edges
+    drawPottedPlant(56, H - 36, 52, 42, "fern");
+    drawPottedPlant(124, H - 36, 42, 34, "broad");
+    drawPottedPlant(802, H - 36, 40, 32, "fern");
+
+    // Wooden conservatory workbench surface
     const benchGrad = ctx.createLinearGradient(0, H - 36, 0, H);
-    benchGrad.addColorStop(0, "#3a2212");
-    benchGrad.addColorStop(1, "#1b0e07");
+    benchGrad.addColorStop(0, "#5a3c24");
+    benchGrad.addColorStop(1, "#2a190e");
     ctx.fillStyle = benchGrad;
     ctx.fillRect(0, H - 36, W, 36);
-    ctx.fillStyle = "rgba(242, 200, 107, 0.25)";
+    ctx.fillStyle = "rgba(242, 200, 107, 0.35)";
     ctx.fillRect(0, H - 36, W, 2);
+
+    // Subtle dark vignette at edges to keep focus on the alembic & falling resin
+    const vig = ctx.createRadialGradient(W / 2, H * 0.5, W * 0.3, W / 2, H * 0.5, W * 0.62);
+    vig.addColorStop(0, "rgba(0, 0, 0, 0)");
+    vig.addColorStop(1, "rgba(18, 26, 20, 0.42)");
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, W, H);
   }
 
   function drawReceiverVial() {
