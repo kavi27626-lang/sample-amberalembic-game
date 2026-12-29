@@ -660,12 +660,16 @@
   }
 
   function validateRayAlignment(dt) {
-    const TARGET_RAIL_IDS = ["rail-upper", "rail-lower"];
-    const targetRails = RAILS.filter((r) => TARGET_RAIL_IDS.includes(r.id));
+    const LANE_REQUIREMENTS = [
+      { railId: "rail-upper", label: "Lane 1 (A1)", requiredCharges: [CHARGE_TYPES.AMBER, CHARGE_TYPES.GOLD] },
+      { railId: "rail-lower", label: "Lane 2 (A2)", requiredCharges: [CHARGE_TYPES.GOLD, CHARGE_TYPES.NEUTRAL, CHARGE_TYPES.INVERTED] },
+    ];
     const results = [];
     let validCount = 0;
 
-    for (const rail of targetRails) {
+    for (const lane of LANE_REQUIREMENTS) {
+      const rail = RAILS.find((r) => r.id === lane.railId);
+      if (!rail) continue;
       const y = rail.y;
       const nodesOnRail = state.collimatorNodes
         .filter((n) => n.railId === rail.id)
@@ -677,9 +681,10 @@
       const endX = RAIL_END_X + 18;
       const endY = y + Math.tan(outAngle) * (endX - segStart);
 
-      // Check for duplicate charges on the same rail
+      // Check for duplicate charges and lane-specific charge requirement
       const charges = nodesOnRail.map((n) => state.nodeChargeTypes[n.id] || CHARGE_TYPES.NEUTRAL);
       const hasDuplicateCharge = new Set(charges).size !== charges.length;
+      const meetsLaneCharge = charges.some((c) => lane.requiredCharges.includes(c));
 
       let isValid = false;
       let reason = "aligned";
@@ -687,6 +692,8 @@
         reason = "no-node";
       } else if (hasDuplicateCharge) {
         reason = "duplicate-charge";
+      } else if (!meetsLaneCharge) {
+        reason = "wrong-charge";
       } else if (Math.abs(endY - y) > 18) {
         reason = "misaligned-angle";
       } else {
@@ -696,6 +703,7 @@
 
       results.push({
         railId: rail.id,
+        label: lane.label,
         startX: RAIL_START_X - 18,
         endX,
         y,
@@ -705,9 +713,9 @@
       });
     }
 
-    const accuracy = validCount / targetRails.length;
+    const accuracy = validCount / LANE_REQUIREMENTS.length;
     state.rayAlignment.accuracy = accuracy;
-    state.rayAlignment.isAligned = validCount === targetRails.length;
+    state.rayAlignment.isAligned = validCount === LANE_REQUIREMENTS.length;
     state.rayAlignment.pathPoints = results;
 
     if (state.rayAlignment.isAligned) {
@@ -1512,6 +1520,14 @@
         sx -= 14;
       }
     }
+
+    // Subtle lane header labels for the dual-lane collimator network
+    ctx.font = "bold 10px system-ui, -apple-system, sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillStyle = "rgba(252, 211, 77, 0.78)";
+    ctx.fillText("LANE 1 · WARM (◆ / ✦) → A1", RAIL_START_X, RAILS[0].y - 18);
+    ctx.fillStyle = "rgba(233, 213, 255, 0.78)";
+    ctx.fillText("LANE 2 · PRISM (✦ / ○ / ▾) → A2", RAIL_START_X, RAILS[2].y + 22);
 
     ctx.restore();
   }
