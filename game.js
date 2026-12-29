@@ -660,10 +660,12 @@
   }
 
   function validateRayAlignment(dt) {
+    const TARGET_RAIL_IDS = ["rail-upper", "rail-lower"];
+    const targetRails = RAILS.filter((r) => TARGET_RAIL_IDS.includes(r.id));
     const results = [];
     let validCount = 0;
 
-    for (const rail of RAILS) {
+    for (const rail of targetRails) {
       const y = rail.y;
       const nodesOnRail = state.collimatorNodes
         .filter((n) => n.railId === rail.id)
@@ -703,9 +705,9 @@
       });
     }
 
-    const accuracy = validCount / RAILS.length;
+    const accuracy = validCount / targetRails.length;
     state.rayAlignment.accuracy = accuracy;
-    state.rayAlignment.isAligned = validCount === RAILS.length;
+    state.rayAlignment.isAligned = validCount === targetRails.length;
     state.rayAlignment.pathPoints = results;
 
     if (state.rayAlignment.isAligned) {
@@ -1582,7 +1584,12 @@
       ctx.arc(RAIL_START_X - 18, y, 4.5, 0, Math.PI * 2);
       ctx.fill();
 
-      // Target aperture mounted at the right end of each rail
+      // Only mount target apertures on the two target rails (A1: upper, A2: lower)
+      const isTargetRail = rail.id === "rail-upper" || rail.id === "rail-lower";
+      if (!isTargetRail) {
+        continue;
+      }
+
       const apertureX = RAIL_END_X + 26;
       const hitAligned = nodesOnRail.length > 0 && Math.abs(endY - y) <= 18;
       if (hitAligned) {
@@ -1615,13 +1622,13 @@
       ctx.arc(apertureX, y, hitAligned ? 5.5 : 3.5, 0, Math.PI * 2);
       ctx.fill();
 
-      // Aperture label (A1, A2, A3)
+      // Aperture label (A1, A2)
       ctx.fillStyle = hitAligned ? "#bbf7d0" : "rgba(242, 200, 107, 0.72)";
       ctx.font = "bold 10px system-ui, -apple-system, sans-serif";
       ctx.textAlign = "left";
       ctx.textBaseline = "middle";
-      const apIdx = RAILS.indexOf(rail) + 1;
-      ctx.fillText(`A${apIdx}`, apertureX + 18, y);
+      const apLabel = rail.id === "rail-upper" ? "A1" : "A2";
+      ctx.fillText(apLabel, apertureX + 18, y);
     }
     ctx.restore();
 
