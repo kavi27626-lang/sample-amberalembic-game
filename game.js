@@ -610,10 +610,79 @@
     }
   }
 
+  function validateRayAlignment(dt) {
+    const results = [];
+    let validCount = 0;
+
+    for (const rail of RAILS) {
+      const y = rail.y;
+      const nodesOnRail = state.collimatorNodes
+        .filter((n) => n.railId === rail.id)
+        .sort((a, b) => a.x - b.x);
+
+      const lastNode = nodesOnRail[nodesOnRail.length - 1];
+      const outAngle = lastNode ? (lastNode.angle || 0) : 0;
+      const segStart = lastNode ? lastNode.x : RAIL_START_X - 18;
+      const endX = RAIL_END_X + 18;
+      const endY = y + Math.tan(outAngle) * (endX - segStart);
+
+      // Check for duplicate charges on the same rail
+      const charges = nodesOnRail.map((n) => state.nodeChargeTypes[n.id] || CHARGE_TYPES.NEUTRAL);
+      const hasDuplicateCharge = new Set(charges).size !== charges.length;
+
+      let isValid = false;
+      let reason = "aligned";
+      if (nodesOnRail.length === 0) {
+        reason = "no-node";
+      } else if (hasDuplicateCharge) {
+        reason = "duplicate-charge";
+      } else if (Math.abs(endY - y) > 18) {
+        reason = "misaligned-angle";
+      } else {
+        isValid = true;
+        validCount += 1;
+      }
+
+      results.push({
+        railId: rail.id,
+        startX: RAIL_START_X - 18,
+        endX,
+        y,
+        endY,
+        isValid,
+        reason,
+      });
+    }
+
+    const accuracy = validCount / RAILS.length;
+    state.rayAlignment.accuracy = accuracy;
+    state.rayAlignment.isAligned = validCount === RAILS.length;
+    state.rayAlignment.pathPoints = results;
+
+    if (state.rayAlignment.isAligned) {
+      state.targetAperture.chargeProgress = Math.min(
+        state.targetAperture.requiredCharge,
+        state.targetAperture.chargeProgress + 35 * dt
+      );
+      state.targetAperture.status =
+        state.targetAperture.chargeProgress >= state.targetAperture.requiredCharge
+          ? APERTURE_STATUS.OPEN
+          : APERTURE_STATUS.ALIGNED;
+    } else {
+      state.targetAperture.chargeProgress = Math.max(
+        0,
+        state.targetAperture.chargeProgress - 20 * dt
+      );
+      state.targetAperture.status =
+        validCount > 0 ? APERTURE_STATUS.CHARGING : APERTURE_STATUS.LOCKED;
+    }
+  }
+
   // Update loop
   function update(dt) {
     state.time += dt;
     state.shake = Math.max(0, state.shake - dt * 28);
+    validateRayAlignment(dt);
 
     // Passive bubbles inside the flask
     if (Math.random() < (state.heat / 100) * 14 * dt && state.rawResin > 8) {
