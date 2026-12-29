@@ -114,9 +114,93 @@
   startBtn.addEventListener("click", startGame);
   restartBtn.addEventListener("click", startGame);
 
+  // Enumerations for collimator optics & win/lose conditions
+  const CHARGE_TYPES = {
+    AMBER: "amber",
+    GOLD: "gold",
+    NEUTRAL: "neutral",
+    INVERTED: "inverted",
+  };
+
+  const APERTURE_STATUS = {
+    LOCKED: "locked",
+    CHARGING: "charging",
+    ALIGNED: "aligned",
+    OPEN: "open",
+  };
+
+  const OUTCOME = {
+    NONE: "none",
+    WIN: "win",
+    LOSE: "lose",
+  };
+
   // Game state
   const state = {
     mode: "menu", // menu | playing | gameover
+
+    // --- Custom Amber Resin Alembic optical & progression state ---
+    currentLevel: 1,
+    maxLevels: 5,
+    playerActions: {
+      moveLeft: false,
+      moveRight: false,
+      stoking: false,
+      selectedNodeId: null,
+      activeRail: null,
+      movesCount: 0,
+      lastAction: null,
+      lastActionTime: 0,
+    },
+    collimatorNodes: [
+      { id: "node-1", x: 240, y: 180, angle: 0 },
+      { id: "node-2", x: 480, y: 220, angle: 0 },
+      { id: "node-3", x: 720, y: 180, angle: 0 },
+    ],
+    nodeChargeTypes: {
+      "node-1": CHARGE_TYPES.AMBER,
+      "node-2": CHARGE_TYPES.NEUTRAL,
+      "node-3": CHARGE_TYPES.GOLD,
+    },
+    railAssignments: {
+      "rail-upper": ["node-1", "node-3"],
+      "rail-center": ["node-2"],
+      "rail-lower": [],
+    },
+    rayAlignment: {
+      angleDeg: 0,
+      targetAngleDeg: 0,
+      toleranceDeg: 6,
+      isAligned: false,
+      accuracy: 0, // 0..1
+      pathPoints: [],
+    },
+    targetAperture: {
+      status: APERTURE_STATUS.LOCKED, // locked | charging | aligned | open
+      x: W - 72,
+      y: H - 100,
+      radius: 26,
+      chargeProgress: 0, // 0..100
+      requiredCharge: 100,
+    },
+    sporeContamination: {
+      level: 0, // 0..100
+      threshold: 100,
+      ratePerSec: 0,
+      activeSpores: [],
+      isContaminated: false,
+    },
+    winLoseConditions: {
+      outcome: OUTCOME.NONE, // none | win | lose
+      reason: "",
+      targetVials: 3,
+      maxSporeLevel: 100,
+      minIntegrity: 1,
+      hasWon: false,
+      hasLost: false,
+    },
+
+    // --- Core distillation metrics ---
     score: 0,
     vials: 0,
     purity: 100,
@@ -142,6 +226,65 @@
   };
 
   function resetState() {
+    state.currentLevel = 1;
+    state.playerActions = {
+      moveLeft: false,
+      moveRight: false,
+      stoking: false,
+      selectedNodeId: null,
+      activeRail: null,
+      movesCount: 0,
+      lastAction: null,
+      lastActionTime: 0,
+    };
+    state.collimatorNodes = [
+      { id: "node-1", x: 240, y: 180, angle: 0 },
+      { id: "node-2", x: 480, y: 220, angle: 0 },
+      { id: "node-3", x: 720, y: 180, angle: 0 },
+    ];
+    state.nodeChargeTypes = {
+      "node-1": CHARGE_TYPES.AMBER,
+      "node-2": CHARGE_TYPES.NEUTRAL,
+      "node-3": CHARGE_TYPES.GOLD,
+    };
+    state.railAssignments = {
+      "rail-upper": ["node-1", "node-3"],
+      "rail-center": ["node-2"],
+      "rail-lower": [],
+    };
+    state.rayAlignment = {
+      angleDeg: 0,
+      targetAngleDeg: 0,
+      toleranceDeg: 6,
+      isAligned: false,
+      accuracy: 0,
+      pathPoints: [],
+    };
+    state.targetAperture = {
+      status: APERTURE_STATUS.LOCKED,
+      x: W - 72,
+      y: H - 100,
+      radius: 26,
+      chargeProgress: 0,
+      requiredCharge: 100,
+    };
+    state.sporeContamination = {
+      level: 0,
+      threshold: 100,
+      ratePerSec: 0,
+      activeSpores: [],
+      isContaminated: false,
+    };
+    state.winLoseConditions = {
+      outcome: OUTCOME.NONE,
+      reason: "",
+      targetVials: 3,
+      maxSporeLevel: 100,
+      minIntegrity: 1,
+      hasWon: false,
+      hasLost: false,
+    };
+
     state.score = 0;
     state.vials = 0;
     state.purity = 100;
