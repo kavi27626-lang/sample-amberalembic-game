@@ -93,12 +93,57 @@
   // Input state
   const keys = new Set();
   let pointerX = null;
+  let draggingNodeId = null;
+
+  function toCanvasCoords(e) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: ((e.clientX - rect.left) / rect.width) * W,
+      y: ((e.clientY - rect.top) / rect.height) * H,
+    };
+  }
+
+  function recordAction(action) {
+    state.playerActions.lastAction = action;
+    state.playerActions.lastActionTime = state.time;
+    state.playerActions.movesCount += 1;
+  }
+
+  function getSelectedNode() {
+    if (!state.playerActions.selectedNodeId) return null;
+    return state.collimatorNodes.find((n) => n.id === state.playerActions.selectedNodeId) || null;
+  }
+
+  function clampNode(node) {
+    node.x = Math.max(70, Math.min(W - 70, node.x));
+    node.y = Math.max(84, Math.min(H - 130, node.y));
+  }
 
   window.addEventListener("keydown", (e) => {
-    if (["ArrowLeft", "ArrowRight", "ArrowUp", "Space"].includes(e.code)) {
+    if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"].includes(e.code)) {
       e.preventDefault();
     }
     keys.add(e.code);
+
+    // Select collimator nodes with 1, 2, 3
+    if (e.code === "Digit1" || e.code === "Digit2" || e.code === "Digit3") {
+      const idx = Number(e.code.replace("Digit", "")) - 1;
+      const node = state.collimatorNodes[idx];
+      if (node) {
+        state.playerActions.selectedNodeId = node.id;
+        recordAction(`select-${node.id}`);
+        playTone(420 + idx * 60, 0.08, "triangle", 0.05);
+      }
+      return;
+    }
+
+    if (e.code === "Escape") {
+      state.playerActions.selectedNodeId = null;
+      draggingNodeId = null;
+      recordAction("deselect-node");
+      return;
+    }
+
     if (e.code === "Space" && state.mode !== "playing") {
       startGame();
     }
@@ -108,13 +153,44 @@
     keys.delete(e.code);
   });
 
+  canvas.addEventListener("pointerdown", (e) => {
+    ensureAudio();
+    const pos = toCanvasCoords(e);
+    const hit = state.collimatorNodes.find((n) => Math.hypot(pos.x - n.x, pos.y - n.y) <= 28);
+    if (hit) {
+      state.playerActions.selectedNodeId = hit.id;
+      draggingNodeId = hit.id;
+      recordAction(`select-${hit.id}`);
+      playTone(500, 0.08, "sine", 0.06);
+      canvas.setPointerCapture?.(e.pointerId);
+    } else {
+      state.playerActions.selectedNodeId = null;
+      draggingNodeId = null;
+    }
+  });
+
   canvas.addEventListener("pointermove", (e) => {
-    const rect = canvas.getBoundingClientRect();
-    pointerX = ((e.clientX - rect.left) / rect.width) * W;
+    const pos = toCanvasCoords(e);
+    if (draggingNodeId) {
+      const node = state.collimatorNodes.find((n) => n.id === draggingNodeId);
+      if (node) {
+        node.x = pos.x;
+        node.y = pos.y;
+        clampNode(node);
+        recordAction(`move-${node.id}`);
+      }
+      return;
+    }
+    pointerX = pos.x;
+  });
+
+  canvas.addEventListener("pointerup", () => {
+    draggingNodeId = null;
   });
 
   canvas.addEventListener("pointerleave", () => {
     pointerX = null;
+    draggingNodeId = null;
   });
 
   startBtn.addEventListener("click", startGame);
@@ -445,23 +521,44 @@
       return;
     }
 
-    // Move flask
+    // Move selected collimator node with keyboard (when a node is selected)
+    const selectedNode = getSelectedNode();
     const moveLeft = keys.has("ArrowLeft") || keys.has("KeyA");
     const moveRight = keys.has("ArrowRight") || keys.has("KeyD");
-    const stoking = keys.has("Space") || keys.has("ArrowUp") || keys.has("KeyW");
+    const moveUp = keys.has("ArrowUp") || keys.has("KeyW");
+    const moveDown = keys.has("ArrowDown") || keys.has("KeyS");
+    const stoking = keys.has("Space") || (!selectedNode && (keys.has("ArrowUp") || keys.has("KeyW")));
 
-    const accel = 1800;
-    if (moveLeft) {
-      state.flask.vx -= accel * dt;
-      pointerX = null;
-    } else if (moveRight) {
-      state.flask.vx += accel * dt;
-      pointerX = null;
-    } else if (pointerX !== null) {
-      const dx = pointerX - state.flask.x;
-      state.flask.vx = dx * 9;
-    } else {
+    state.playerActions.moveLeft = moveLeft;
+    state.playerActions.moveRight = moveRight;
+    state.playerActions.stoking = stoking;
+
+    if (selectedNode) {
+      const nodeSpeed = 240;
+      let moved = false;
+      if (moveLeft) { selectedNode.x -= nodeSpeed * dt; moved = true; }
+      if (moveRight) { selectedNode.x += nodeSpeed * dt; moved = true; }
+      if (moveUp) { selectedNode.y -= nodeSpeed * dt; moved = true; }
+      if (moveDown) { selectedNode.y += nodeSpeed * dt; moved = true; }
+      if (moved) {
+        clampNode(selectedNode);
+        recordAction(`move-${selectedNode.id}`);
+      }
       state.flask.vx *= Math.pow(0.001, dt);
+    } else {
+      const accel = 1800;
+      if (moveLeft) {
+        state.flask.vx -= accel * dt;
+        pointerX = null;
+      } else if (moveRight) {
+        state.flask.vx += accel * dt;
+        pointerX = null;
+      } else if (pointerX !== null) {
+        const dx = pointerX - state.flask.x;
+        state.flask.vx = dx * 9;
+      } else {
+        state.flask.vx *= Math.pow(0.001, dt);
+      }
     }
 
     state.flask.vx = Math.max(-520, Math.min(520, state.flask.vx));
@@ -1077,6 +1174,90 @@
     ctx.globalAlpha = 1;
   }
 
+  function drawCollimatorNodes() {
+    const nodes = state.collimatorNodes;
+    if (!nodes.length) return;
+
+    // Draw subtle optical ray path connecting nodes toward the target aperture
+    ctx.save();
+    ctx.strokeStyle = "rgba(254, 240, 138, 0.38)";
+    ctx.lineWidth = 2.5;
+    ctx.setLineDash([8, 6]);
+    ctx.beginPath();
+    ctx.moveTo(nodes[0].x, nodes[0].y);
+    for (let i = 1; i < nodes.length; i++) {
+      ctx.lineTo(nodes[i].x, nodes[i].y);
+    }
+    ctx.lineTo(state.targetAperture.x, state.targetAperture.y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    const chargeColors = {
+      amber: { fill: "rgba(245, 158, 11, 0.85)", glow: "rgba(245, 158, 11, 0.45)", stroke: "#fcd34d" },
+      gold: { fill: "rgba(254, 240, 138, 0.9)", glow: "rgba(254, 240, 138, 0.5)", stroke: "#fef08a" },
+      neutral: { fill: "rgba(184, 152, 114, 0.72)", glow: "rgba(184, 152, 114, 0.25)", stroke: "#e7d8c5" },
+      inverted: { fill: "rgba(192, 132, 252, 0.82)", glow: "rgba(192, 132, 252, 0.45)", stroke: "#e9d5ff" },
+    };
+
+    nodes.forEach((node, idx) => {
+      const charge = state.nodeChargeTypes[node.id] || CHARGE_TYPES.NEUTRAL;
+      const palette = chargeColors[charge] || chargeColors.neutral;
+      const isSelected = state.playerActions.selectedNodeId === node.id;
+
+      ctx.save();
+      ctx.translate(node.x, node.y);
+
+      // Soft outer glow
+      const glowR = isSelected ? 40 : 28;
+      const glow = ctx.createRadialGradient(0, 0, 4, 0, 0, glowR);
+      glow.addColorStop(0, palette.glow);
+      glow.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(0, 0, glowR, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Selection ring
+      if (isSelected) {
+        ctx.strokeStyle = "#fef08a";
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        ctx.arc(0, 0, 27 + Math.sin(state.time * 6) * 1.5, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // Brass outer bezel
+      ctx.strokeStyle = "#c9923d";
+      ctx.lineWidth = 3.5;
+      ctx.fillStyle = "rgba(28, 18, 12, 0.75)";
+      ctx.beginPath();
+      ctx.arc(0, 0, 19, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Inner charged lens
+      ctx.fillStyle = palette.fill;
+      ctx.strokeStyle = palette.stroke;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, 11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Node index label
+      ctx.fillStyle = "#1c1006";
+      ctx.font = "bold 11px system-ui, -apple-system, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(`N${idx + 1}`, 0, 0.5);
+
+      ctx.restore();
+    });
+  }
+
   function render() {
     ctx.setTransform(viewScaleX, 0, 0, viewScaleY, 0, 0);
     ctx.save();
@@ -1090,6 +1271,7 @@
     drawBackground();
     drawSwanTube();
     drawReceiverVial();
+    drawCollimatorNodes();
     drawDrops();
     drawFlask();
     drawParticlesAndPopups();
