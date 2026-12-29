@@ -1426,9 +1426,38 @@
       ctx.arc(RAIL_START_X - 18, y, 4.5, 0, Math.PI * 2);
       ctx.fill();
 
-      if (nodesOnRail.length > 0) {
+      // Target aperture mounted at the right end of each rail
+      const apertureX = RAIL_END_X + 26;
+      const hitAligned = nodesOnRail.length > 0 && Math.abs(endY - y) <= 18;
+      if (hitAligned) {
         alignedRails += 1;
       }
+
+      // Aperture glow when receiving a correctly aligned ray
+      if (hitAligned) {
+        const aGlow = ctx.createRadialGradient(apertureX, y, 3, apertureX, y, 24);
+        aGlow.addColorStop(0, "rgba(134, 239, 172, 0.7)");
+        aGlow.addColorStop(1, "rgba(134, 239, 172, 0)");
+        ctx.fillStyle = aGlow;
+        ctx.beginPath();
+        ctx.arc(apertureX, y, 24, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Brass aperture bezel
+      ctx.fillStyle = hitAligned ? "rgba(34, 197, 94, 0.35)" : "rgba(20, 14, 10, 0.75)";
+      ctx.strokeStyle = hitAligned ? "#86efac" : "#c9923d";
+      ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      ctx.arc(apertureX, y, 13, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Inner aperture iris dot
+      ctx.fillStyle = hitAligned ? "#bbf7d0" : "rgba(242, 200, 107, 0.28)";
+      ctx.beginPath();
+      ctx.arc(apertureX, y, hitAligned ? 5.5 : 3.5, 0, Math.PI * 2);
+      ctx.fill();
     }
     ctx.restore();
 
