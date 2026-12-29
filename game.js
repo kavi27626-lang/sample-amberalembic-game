@@ -684,10 +684,21 @@
         state.targetAperture.requiredCharge,
         state.targetAperture.chargeProgress + 35 * dt
       );
-      state.targetAperture.status =
-        state.targetAperture.chargeProgress >= state.targetAperture.requiredCharge
-          ? APERTURE_STATUS.OPEN
-          : APERTURE_STATUS.ALIGNED;
+      if (state.targetAperture.chargeProgress >= state.targetAperture.requiredCharge) {
+        if (state.targetAperture.status !== APERTURE_STATUS.OPEN) {
+          state.targetAperture.status = APERTURE_STATUS.OPEN;
+          state.winLoseConditions.outcome = OUTCOME.WIN;
+          state.winLoseConditions.hasWon = true;
+          state.winLoseConditions.reason =
+            "All parallel rays aligned into the target apertures with no same-charge rail collisions!";
+          addPopup(W / 2, 118, "OBJECTIVE COMPLETE!", "#86efac");
+          emitParticles(RAIL_END_X + 26, RAILS[1].y, "#86efac", 22, 150);
+          playTone(523.25, 0.16, "sine", 0.09, 659.25);
+          setTimeout(() => playTone(783.99, 0.24, "sine", 0.08), 90);
+        }
+      } else {
+        state.targetAperture.status = APERTURE_STATUS.ALIGNED;
+      }
     } else {
       state.targetAperture.chargeProgress = Math.max(
         0,
